@@ -1,0 +1,55 @@
+name: iOS Simulator
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "App.tsx"
+      - "app.json"
+      - "package.json"
+      - "eas.json"
+      - ".github/workflows/ios-simulator.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.23.0"
+          cache: npm
+      - name: Install JavaScript dependencies
+        run: npm install --no-audit --no-fund
+      - name: Generate native iOS project
+        run: npx expo prebuild --platform ios --no-install --clean
+      - name: Install CocoaPods
+        working-directory: ios
+        run: pod install
+      - name: Build simulator app
+        run: |
+          xcodebuild \
+            -workspace ios/MYCLIP.xcworkspace \
+            -scheme MYCLIP \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -derivedDataPath build/ios \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Package simulator app
+        run: |
+          APP_PATH="build/ios/Build/Products/Release-iphonesimulator/MYCLIP.app"
+          test -d "$APP_PATH"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" build/MYCLIP-ios-simulator.zip
+      - name: Upload iOS Simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: myclip-ios-simulator
+          path: build/MYCLIP-ios-simulator.zip
+          if-no-files-found: error
+          retention-days: 14

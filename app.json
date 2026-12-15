@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "MYCLIP",
+    "slug": "myclip",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "scheme": "myclip",
+    "ios": {"supportsTablet": false, "bundleIdentifier": "com.artclass.myclip", "buildNumber": "1"},
+    "android": {"package": "com.artclass.myclip", "versionCode": 1, "adaptiveIcon": {"backgroundColor": "#090A09"}, "softwareKeyboardLayoutMode": "pan"}
+  }
+}

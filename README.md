@@ -101,6 +101,19 @@ See [backend/.env.example](backend/.env.example).
 
 **Deployment note:** the included Docker Compose setup is a single-user/self-hosted starter. Before exposing it publicly, put it behind HTTPS and add user authentication, per-user storage, request quotas, retention controls and platform-specific policy checks. Do not expose an unauthenticated render API to the public internet.
 
+## Self-healing and service recovery
+
+The Docker Compose stack now runs three independently restartable services around Redis: an API, an RQ worker supervisor, and a recovery monitor.
+
+- **Worker supervision:** the supervisor restarts the RQ worker child if it exits, using capped exponential backoff. Docker restarts the supervisor container if the supervisor itself exits.
+- **Queue recovery:** the monitor checks stale queue/database state, detects RQ jobs that have failed or lost their worker, and requeues interrupted work using a new attempt ID. SQLite claims each retry in a transaction, preventing duplicate retries from concurrent monitor passes.
+- **Bounded retries:** each job gets at most three total attempts by default. Exhausted jobs remain visibly failed; MYCLIP does not mark a failed render as completed.
+- **Health visibility:** `/health` reports Redis, FFmpeg, FFprobe, yt-dlp, Deno, live queue workers, queue depth, failed jobs, supervisor/monitor heartbeats and free disk space.
+- **Capacity protection:** new jobs are rejected when free disk space is below `MIN_FREE_DISK_BYTES`. Redis persists its queue with AOF, and SQLite is mounted on the shared `backend/data` volume.
+- **Safe degradation:** HyperFrames remains optional for rendering. If it fails, the pipeline logs the failure and uses the verified FFmpeg fallback. A failed download, failed FFmpeg render or failed final media check is not silently converted into success.
+
+Tune `MAX_JOB_ATTEMPTS`, `STALE_ACTIVE_SECONDS`, `STALE_QUEUED_SECONDS`, `RECOVERY_INTERVAL_SECONDS` and `MIN_FREE_DISK_BYTES` in `backend/.env`. After updating the repo, rebuild the containers with `docker compose -f backend/docker-compose.yml up -d --build`. Self-healing requires the API, worker and recovery services to remain deployed; GitHub Actions alone is not a 24/7 media server.
+
 ## Quality gates
 
 A job is marked complete only after every produced file passes FFprobe checks for MP4 readability, 1080 × 1920 portrait dimensions, 60 fps, expected duration and non-zero file size. Identical output hashes are rejected. Failed HyperFrames renders are logged and use the documented FFmpeg fallback; failed downloads, invalid media and failed final QC mark the job as failed.
@@ -114,6 +127,9 @@ eas.json                        Optional EAS build profiles
 backend/app/main.py             FastAPI job API
 backend/app/db.py               SQLite job state
 backend/app/pipeline.py         yt-dlp → transcript/highlights → HyperFrames → FFmpeg/QC
+backend/app/recovery.py         stale-job detection and bounded queue retries
+backend/app/supervisor.py       supervised RQ worker with restart backoff
+backend/tests/                  migration and retry-safety tests
 backend/Dockerfile              API + worker image
 backend/docker-compose.yml      API, Redis and worker services
 .github/workflows/              Android APK, iOS Simulator and quality CI

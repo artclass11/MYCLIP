@@ -392,5 +392,7 @@ def process_job(job_id: str) -> None:
         _set(job_id, "completed", 100, f"{len(clips)} clips passed final media checks.", clips=clips)
     except Exception as exc:
         print(f"MYCLIP job {job_id} failed: {exc}", flush=True)
-        _set(job_id, "failed", 100, "The render could not be completed. Review the error and try again.", error=str(exc))
+        _set(job_id, "failed", 100, "The render failed. MYCLIP recovery will retry this job when an attempt remains.", error=str(exc))
         shutil.rmtree(job_dir, ignore_errors=True)
+        # Let RQ record the failed attempt; the recovery monitor will requeue it with a new attempt ID.
+        raise

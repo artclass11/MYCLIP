@@ -92,6 +92,7 @@ def health() -> dict[str, object]:
         "failed_jobs": -1,
         "recovery_monitor": False,
         "worker_supervisor": False,
+        "api_supervisor": False,
         "disk_free_bytes": 0,
     }
 
@@ -104,6 +105,7 @@ def health() -> dict[str, object]:
         checks["failed_jobs"] = FailedJobRegistry(queue=queue, connection=redis_connection).count
         checks["recovery_monitor"] = redis_connection.ttl("myclip:recovery:heartbeat") > 0
         checks["worker_supervisor"] = redis_connection.ttl("myclip:worker:supervisor:heartbeat") > 0
+        checks["api_supervisor"] = redis_connection.ttl("myclip:api:supervisor:heartbeat") > 0
     except Exception:
         # Keep the component-level report so operators can see exactly what is unavailable.
         pass
@@ -130,6 +132,7 @@ def health() -> dict[str, object]:
             int(checks["queue_workers"]) > 0,
             checks["recovery_monitor"],
             checks["worker_supervisor"],
+            checks["api_supervisor"],
             checks["disk_space"],
         ]
     )

@@ -105,7 +105,7 @@ See [backend/.env.example](backend/.env.example).
 
 The Docker Compose stack now runs three independently restartable services around Redis: an API, an RQ worker supervisor, and a recovery monitor.
 
-- **Worker supervision:** the supervisor restarts the RQ worker child if it exits, using capped exponential backoff. Docker restarts the supervisor container if the supervisor itself exits.
+- **API and worker supervision:** separate supervisors restart Uvicorn or the RQ worker if the child exits; the API supervisor also restarts Uvicorn after three failed local liveness probes. Both use capped exponential backoff, and Docker restarts their supervisor containers if the supervisor itself exits.
 - **Queue recovery:** the monitor checks stale queue/database state, detects RQ jobs that have failed or lost their worker, and requeues interrupted work using a new attempt ID. SQLite claims each retry in a transaction, preventing duplicate retries from concurrent monitor passes.
 - **Bounded retries:** each job gets at most three total attempts by default. Exhausted jobs remain visibly failed; MYCLIP does not mark a failed render as completed.
 - **Health visibility:** `/health` reports Redis, FFmpeg, FFprobe, yt-dlp, Deno, live queue workers, queue depth, failed jobs, supervisor/monitor heartbeats and free disk space.
@@ -129,6 +129,7 @@ backend/app/db.py               SQLite job state
 backend/app/pipeline.py         yt-dlp → transcript/highlights → HyperFrames → FFmpeg/QC
 backend/app/recovery.py         stale-job detection and bounded queue retries
 backend/app/supervisor.py       supervised RQ worker with restart backoff
+backend/app/api_supervisor.py   API liveness probe and process recovery
 backend/tests/                  migration and retry-safety tests
 backend/Dockerfile              API + worker image
 backend/docker-compose.yml      API, Redis and worker services

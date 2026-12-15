@@ -9,6 +9,8 @@ on:
       - "package.json"
       - "tsconfig.json"
       - "eas.json"
+      - "README.md"
+      - "docs/index.html"
       - ".github/workflows/android-apk.yml"
   workflow_dispatch:
 
@@ -17,7 +19,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -25,40 +27,118 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+
       - name: Set up Node
         uses: actions/setup-node@v5
         with:
           node-version: "22.23.0"
+
       - name: Set up Java
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools
+          packages: platform-tools;build-tools;36.0.0
+
       - name: Install JavaScript dependencies
         run: npm install --no-audit --no-fund
+
       - name: Configure API URL
         shell: bash
         env:
           API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
         run: |
           if [ -n "$API_URL" ]; then
+            case "$API_URL" in
+              https://*) ;;
+              *)
+                echo "::error::EXPO_PUBLIC_API_URL must use HTTPS for a distributable build."
+                exit 1
+                ;;
+            esac
             echo "EXPO_PUBLIC_API_URL=$API_URL" >> "$GITHUB_ENV"
+            echo "Configured the MYCLIP API endpoint."
           else
+            echo "::warning::EXPO_PUBLIC_API_URL is not configured. This build will use the Android-emulator-only default and will not connect from a physical phone."
             echo "EXPO_PUBLIC_API_URL=http://10.0.2.2:8000" >> "$GITHUB_ENV"
           fi
+
+      - name: Set monotonically increasing Android version code
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const file = "app.json";
+          const config = JSON.parse(fs.readFileSync(file, "utf8"));
+          const runNumber = Number(process.env.BUILD_NUMBER);
+          if (!Number.isSafeInteger(runNumber) || runNumber < 1) {
+            throw new Error("Invalid GitHub Actions run number.");
+          }
+          config.expo.android.versionCode = Math.max(
+            Number(config.expo.android.versionCode || 1),
+            runNumber
+          );
+          fs.writeFileSync(file, JSON.stringify(config, null, 2) + "\n");
+          console.log("Android versionCode:", config.expo.android.versionCode);
+          NODE
+
       - name: Generate native Android project
         run: npx expo prebuild --platform android --no-install --clean
+
       - name: Build release APK
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon
-      - name: Upload APK
+
+      - name: Verify APK package, archive and signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE_APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$SOURCE_APK"
+          cp "$SOURCE_APK" MYCLIP.apk
+          unzip -t MYCLIP.apk
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -x "$BUILD_TOOLS/apksigner"
+          test -x "$BUILD_TOOLS/aapt"
+          "$BUILD_TOOLS/apksigner" verify --verbose MYCLIP.apk
+          "$BUILD_TOOLS/aapt" dump badging MYCLIP.apk | grep -F "name='com.artclass.myclip'"
+          sha256sum MYCLIP.apk | tee MYCLIP.apk.sha256
+          test "$(stat -c %s MYCLIP.apk)" -gt 1000000
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: myclip-release-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: |
+            MYCLIP.apk
+            MYCLIP.apk.sha256
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
+
+      - name: Publish latest Android APK release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-build-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: MYCLIP Android build #${{ github.run_number }}
+          body: |
+            Automated MYCLIP Android APK build.
+
+            - Package: com.artclass.myclip
+            - APK archive, package metadata and signature verified by CI.
+            - SHA-256 checksum is attached alongside the APK.
+            - Android versionCode is derived from the GitHub Actions run number.
+
+            A reachable HTTPS MYCLIP processing API is required for use on a physical device.
+          files: |
+            MYCLIP.apk
+            MYCLIP.apk.sha256
+          make_latest: "true"
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

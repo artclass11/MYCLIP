@@ -2,6 +2,24 @@
 
 **Paste a link. Get ready-to-publish vertical clips.**
 
+## Download MYCLIP for Android
+
+<a href="https://github.com/artclass11/MYCLIP/releases/latest/download/MYCLIP.apk">Download the latest Android APK</a>
+
+[View all APK releases](https://github.com/artclass11/MYCLIP/releases) · [Open the MYCLIP homepage](https://artclass11.github.io/MYCLIP/)
+
+The Android workflow validates the APK archive, package ID and signing certificate before publishing the download. Each build includes a SHA-256 checksum. The first APK release is created automatically after the updated Android workflow completes successfully.
+
+**Important:** MYCLIP is a mobile client backed by a separate self-hosted rendering server. Set the GitHub Actions secret `EXPO_PUBLIC_API_URL` to your reachable HTTPS API endpoint before building for a physical device. If it is not set, the APK uses the Android-emulator-only default `http://10.0.2.2:8000`. GitHub Pages hosts only this website; it does not run video rendering.
+
+**Direct APK distribution note:** CI verifies the APK signature, but a dedicated persistent release keystore is still required for reliable in-place upgrades and Play Store distribution. Until that is configured, Android may require uninstalling an earlier build before installing a newly signed build.
+
+## Website
+
+The minimal download homepage lives in `docs/index.html`. To publish it, open **Repository Settings → Pages** and set **Build and deployment → Source** to **GitHub Actions** once. The `Deploy MYCLIP website` workflow publishes updates to:
+
+https://artclass11.github.io/MYCLIP/
+
 MYCLIP is a minimal, black-theme mobile clip maker for podcasts, sports highlights, music performances and other long-form videos. The app is built with Expo / React Native for Android and iOS. Media processing runs in a separate self-hosted API so large downloads and renders do not run inside the phone.
 
 ## Product flow
@@ -24,7 +42,7 @@ MYCLIP is a minimal, black-theme mobile clip maker for podcasts, sports highligh
 | Video finishing | FFmpeg / FFprobe | Cutting, 9:16 layout, captions, audio mastering and QC |
 | Motion/render pipeline | HyperFrames CLI | HTML/CSS-to-MP4 render stage |
 | API / queue | FastAPI, Redis, RQ | Job creation, progress and worker queue |
-| CI | GitHub Actions | Android APK and iOS Simulator build artifacts |
+| CI | GitHub Actions | Android APK, iOS Simulator and quality CI |
 
 The app does not download or bypass DRM, paywalls, private access controls or platform restrictions. Only process content you own or are licensed to reuse, and check the source platform's terms before downloading or reposting. Music rights and sports-broadcast rights remain with their respective owners.
 
@@ -58,9 +76,15 @@ For the Android emulator, `http://10.0.2.2:8000` reaches the host machine. For a
 
 ### 3. Build Android APK
 
-The `Android APK` GitHub Actions workflow builds a release APK on pushes to `main` and on manual runs. Download the `myclip-release-apk` artifact from the workflow run.
+The `Android APK` GitHub Actions workflow builds a release APK on pushes to `main` and on manual runs. It validates the APK archive, signature and package ID, uploads a 30-day Actions artifact, then publishes `MYCLIP.apk` and its SHA-256 checksum to a permanent GitHub Release.
 
-Set the repository Actions secret `EXPO_PUBLIC_API_URL` to your deployed API URL before building for a real device. Without it, the development default points to the Android emulator host.
+- [Download latest APK](https://github.com/artclass11/MYCLIP/releases/latest/download/MYCLIP.apk)
+- [Browse previous builds](https://github.com/artclass11/MYCLIP/releases)
+- [Open Android build workflow](https://github.com/artclass11/MYCLIP/actions/workflows/android-apk.yml)
+
+Set the repository Actions secret `EXPO_PUBLIC_API_URL` to a reachable HTTPS API URL before building for a real device. Without it, the generated app targets the Android emulator host and will not connect from a physical phone.
+
+The workflow derives Android `versionCode` from the unique GitHub Actions run number. Direct APK builds are for testing and direct install; production/Play Store distribution and seamless upgrades require a dedicated, persistent Android signing keystore.
 
 You can also build locally:
 
@@ -126,14 +150,15 @@ app.json                        Android / iOS identifiers and app config
 eas.json                        Optional EAS build profiles
 backend/app/main.py             FastAPI job API
 backend/app/db.py               SQLite job state
-backend/app/pipeline.py         yt-dlp → transcript/highlights → HyperFrames → FFmpeg/QC
-backend/app/recovery.py         stale-job detection and bounded queue retries
-backend/app/supervisor.py       supervised RQ worker with restart backoff
-backend/app/api_supervisor.py   API liveness probe and process recovery
+backend/app/pipeline.py          yt-dlp → transcript/highlights → HyperFrames → FFmpeg/QC
+backend/app/recovery.py          stale-job detection and bounded queue retries
+backend/app/supervisor.py        supervised RQ worker with restart backoff
+backend/app/api_supervisor.py    API liveness probe and process recovery
 backend/tests/                  migration and retry-safety tests
 backend/Dockerfile              API + worker image
 backend/docker-compose.yml      API, Redis and worker services
-.github/workflows/              Android APK, iOS Simulator and quality CI
+.github/workflows/              Android APK, iOS Simulator, Pages and quality CI
+docs/index.html                 Minimal product homepage and APK download
 ```
 
 ## License

@@ -36,7 +36,7 @@ export default function App() {
 
   useEffect(() => {
     let mounted = true;
-    fetch(`${API_BASE}/health`).then(r => r.ok).then(ok => { if (mounted) setApiOnline(ok); })
+    fetch(`${API_BASE}/health`).then(async response => { const health = await response.json(); return response.ok && health.ok === true; }).then(ok => { if (mounted) setApiOnline(ok); })
       .catch(() => { if (mounted) setApiOnline(false); });
     return () => { mounted = false; };
   }, []);

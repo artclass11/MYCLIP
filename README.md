@@ -18,7 +18,7 @@ MYCLIP is a minimal, black-theme mobile clip maker for podcasts, sports highligh
 | Layer | Technology | Purpose |
 |---|---|---|
 | Mobile app | Expo SDK 58 / React Native | Shared Android and iOS interface |
-| Source fetching | yt-dlp | Supported public source URLs |
+| Source fetching | yt-dlp + yt-dlp-ejs + Deno | Supported public source URLs, including current YouTube JS extraction |
 | Speech understanding | Faster-Whisper | Local transcription; no paid transcription API |
 | Highlight detection | Python + NumPy | Hook phrases, speech density, audio energy and scene changes |
 | Video finishing | FFmpeg / FFprobe | Cutting, 9:16 layout, captions, audio mastering and QC |

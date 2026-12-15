@@ -67,12 +67,16 @@ def run_forever() -> None:
     connection = Redis.from_url(REDIS_URL, socket_connect_timeout=5, socket_timeout=10)
     delay = 3
     child: subprocess.Popen[bytes] | None = None
+    child_started_at = 0.0
     log.info("Worker supervisor started for queue '%s'.", QUEUE_NAME)
 
     while not STOP_REQUESTED:
         if child is None or child.poll() is not None:
             if child is not None:
-                log.error("RQ worker exited with code %s; restarting in %ss.", child.returncode, delay)
+                lifetime = time.monotonic() - child_started_at
+                if lifetime >= 60:
+                    delay = 3
+                log.error("RQ worker exited with code %s after %.1fs; restarting in %ss.", child.returncode, lifetime, delay)
                 if STOP_REQUESTED:
                     break
                 time.sleep(delay)
@@ -83,8 +87,8 @@ def run_forever() -> None:
                     stdin=subprocess.DEVNULL,
                 )
                 PID_FILE.write_text(str(child.pid), encoding="utf-8")
+                child_started_at = time.monotonic()
                 log.info("Started RQ worker child pid=%s.", child.pid)
-                delay = 3
             except Exception:
                 log.exception("Could not start the RQ worker; retrying in %ss.", delay)
                 time.sleep(delay)

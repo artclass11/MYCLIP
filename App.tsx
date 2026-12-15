@@ -4,7 +4,8 @@ import {
   ScrollView, StatusBar, StyleSheet, Text, TextInput, View,
 } from "react-native";
 
-const API_BASE = (process.env.EXPO_PUBLIC_API_URL || "http://10.0.2.2:8000").replace(/\/+$/, "");
+const DEFAULT_API_BASE = Platform.OS === "android" ? "http://10.0.2.2:8000" : "http://127.0.0.1:8000";
+const API_BASE = (process.env.EXPO_PUBLIC_API_URL || DEFAULT_API_BASE).replace(/\/+$/, "");
 type MediaType = "podcast" | "sports" | "music" | "other";
 type Clip = { title: string; duration_seconds: number; start_seconds: number; url: string; render_engine?: string };
 type Job = { job_id: string; status: string; progress: number; message?: string; clips?: Clip[]; error?: string | null };

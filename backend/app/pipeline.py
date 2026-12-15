@@ -291,9 +291,9 @@ def _try_hyperframes(candidate: Path, directory: Path, clip_number: int) -> Path
     project = directory / f"hyperframes_{clip_number:02d}"
     rendered = directory / f"hyperframes_{clip_number:02d}.mp4"
     try:
-        _run(["hyperframes", "init", project.name, "--video", str(candidate.resolve())],
+        _run(["hyperframes", "init", project.name, "--skip-skills", "--skip-transcribe", "--non-interactive", "--resolution", "portrait", "--video", str(candidate.resolve())],
              cwd=directory, timeout=900)
-        _run(["hyperframes", "render", "--output", str(rendered.resolve())],
+        _run(["hyperframes", "render", "--output", str(rendered.resolve()), "--fps", "60", "--quality", "delivery"],
              cwd=project, timeout=1800)
         return rendered if rendered.exists() and rendered.stat().st_size > 100_000 else None
     except (FileNotFoundError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:

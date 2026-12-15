@@ -18,7 +18,9 @@ jobs:
         with:
           node-version: "22.23.0"
       - run: npm install --no-audit --no-fund
-      - run: npx tsc --noEmit
+      - name: Type-check Expo app
+        run: npx tsc --noEmit
+
   backend:
     runs-on: ubuntu-latest
     steps:
@@ -26,8 +28,56 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: python -m compileall -q backend/app backend/tests
+      - name: Compile backend
+        run: python -m compileall -q backend/app backend/tests
       - name: Test database migrations and retry safety
         env:
           PYTHONPATH: backend
         run: python -m unittest discover -s backend/tests -v
+
+  homepage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Validate landing page and APK download target
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class Audit(HTMLParser):
+              def __init__(self):
+                  super().__init__(convert_charrefs=True)
+                  self.tags = []
+                  self.links = []
+                  self.ids = []
+
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+                  self.tags.append(tag)
+                  if tag == "a":
+                      self.links.append(attrs.get("href", ""))
+                  if "id" in attrs:
+                      self.ids.append(attrs["id"])
+
+          path = Path("docs/index.html")
+          source = path.read_text(encoding="utf-8")
+          audit = Audit()
+          audit.feed(source)
+          audit.close()
+
+          expected_download = (
+              "https://github.com/artclass11/MYCLIP/releases/latest/download/MYCLIP.apk"
+          )
+          assert "<title>MYCLIP" in source, "Missing product title"
+          assert 'name="viewport"' in source, "Missing responsive viewport"
+          assert 'lang="en"' in source, "Missing document language"
+          assert "aria-label=" in source, "Missing accessible navigation labels"
+          assert audit.tags.count("main") == 1, "Homepage must have one main landmark"
+          assert audit.tags.count("header") == 1, "Homepage must have one header"
+          assert audit.tags.count("footer") == 1, "Homepage must have one footer"
+          assert audit.links.count(expected_download) == 1, "APK button must target the latest release"
+          assert len(audit.ids) == len(set(audit.ids)), "Duplicate HTML IDs detected"
+          assert "<script" not in source.lower(), "Homepage should remain dependency-free and script-free"
+          print("Homepage structure, accessibility basics and APK target verified.")
+          PY

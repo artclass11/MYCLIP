@@ -80,7 +80,7 @@ def health() -> dict[str, object]:
         "ok": redis_ok and bool(shutil.which("ffmpeg")) and bool(shutil.which("ffprobe")),
         "redis": redis_ok, "ffmpeg": bool(shutil.which("ffmpeg")),
         "ffprobe": bool(shutil.which("ffprobe")), "yt_dlp": yt_dlp.version.__version__,
-        "hyperframes": bool(shutil.which("hyperframes")),
+        "hyperframes": bool(shutil.which("hyperframes")), "deno": bool(shutil.which("deno")),
     }
 
 

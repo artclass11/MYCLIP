@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
   settingsCard: { backgroundColor: "#111410", borderRadius: 15, borderWidth: 1, borderColor: "#242921", paddingHorizontal: 15 },
   settingBlock: { paddingVertical: 16, gap: 12 }, settingTitle: { color: "#E4E7DE", fontSize: 10, fontWeight: "900", letterSpacing: 1.1 },
   settingDescription: { color: "#777E73", fontSize: 10, marginTop: 5 }, optionRow: { flexDirection: "row", gap: 8 },
-  optionPill: { minWidth: 47, paddingHorizontal: 13, height: 34, alignItems: "center", justifyContent: "center", backgroundColor: "#1A1E18", borderRadius: 9, borderWidth: 1, borderColor: "#2A3026 },
+  optionPill: { minWidth: 47, paddingHorizontal: 13, height: 34, alignItems: "center", justifyContent: "center", backgroundColor: "#1A1E18", borderRadius: 9, borderWidth: 1, borderColor: "#2A3026" },
   optionPillActive: { backgroundColor: LIME, borderColor: LIME }, optionText: { color: "#B2B8AC", fontSize: 11, fontWeight: "800" }, optionTextActive: { color: "#12150D" },
   hairline: { height: 1, backgroundColor: "#252A22" }, toggleRow: { paddingVertical: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   toggle: { width: 42, height: 24, borderRadius: 20, backgroundColor: "#30352D", padding: 3, justifyContent: "center" }, toggleOn: { backgroundColor: "#657C36" },

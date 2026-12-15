@@ -5,3 +5,4 @@ rq>=2.1.0
 yt-dlp[default]>=2025.11.12
 faster-whisper>=1.1.1
 numpy>=1.26.0,<3.0
+yt-dlp-ejs>=0.3.0

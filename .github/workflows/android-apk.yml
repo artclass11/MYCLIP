@@ -42,7 +42,9 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools;build-tools;36.0.0
+          packages: |
+          platform-tools
+          build-tools;36.0.0
 
       - name: Install JavaScript dependencies
         run: npm install --no-audit --no-fund
@@ -125,7 +127,7 @@ jobs:
         with:
           tag_name: apk-build-${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: MYCLIP Android build #${{ github.run_number }}
+          name: "MYCLIP Android build #${{ github.run_number }}"
           body: |
             Automated MYCLIP Android APK build.
 
